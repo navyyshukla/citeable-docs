@@ -117,6 +117,27 @@ class SearchWeights:
 
 
 @dataclass(frozen=True)
+class Legs:
+    """The three ranked lists hybrid search fuses, best first: exact-key sections (at most
+    KEY_FIRST), the other BM25 hits, and the meaning hits."""
+    keys: list[str]
+    bm25: list[str]
+    meaning: list[str]
+
+
+def fuse(legs: Legs, k: int, rrf_k: int, weights: SearchWeights) -> list[tuple[str, float]]:
+    """Hybrid ranking from the three lists, cut to k. Legs collected deeper than the search
+    depth give the same result (the offline tuner relies on this)."""
+    # Keep the old rank positions: BM25 hits start after the exact-key sections (None holds
+    # those places), and every list is cut at the same depth as before.
+    depth = max(k, POOL)
+    bm25: list[str | None] = [None] * len(legs.keys) + list(legs.bm25)
+    fused = rrf([list(legs.keys), bm25[:depth], list(legs.meaning[:depth])], rrf_k,
+                [weights.key, weights.bm25, weights.meaning])
+    return fused[:k]
+
+
+@dataclass(frozen=True)
 class Hit:
     piece_id: str
     score: float
@@ -158,12 +179,18 @@ class Searcher:
         vhits = self._vsearch(self._embed(query), max(k, POOL))
         if mode == "meaning":
             return [Hit(i, s) for i, s in vhits[:k]]
-        # Three lists, keeping the old rank positions: BM25 hits start after the exact-key
-        # sections (None holds those places), and the keyword side is cut at the same depth.
-        depth = max(k, POOL)
+        keys, rest = self._legs(query, max(k, POOL))
+        legs = Legs(keys, [i for i, _ in rest], [i for i, _ in vhits])
+        return [Hit(i, s) for i, s in fuse(legs, k, self._rrf_k, self._weights)]
+
+    def legs(self, query: str, depth: int) -> Legs:
+        """The three hybrid lists, each `depth` deep, with one embedding call (for the offline
+        tuner). Nothing to search for: empty lists and no embedding call."""
+        query = query.strip()
+        if not _WORD.search(query) and lone_symbol(query) is None:
+            return Legs([], [], [])
+        if self._embed is None or self._vsearch is None:
+            raise ValueError("meaning/hybrid search needs embeddings")
         keys, rest = self._legs(query, depth)
-        bm25: list[str | None] = [None] * len(keys) + [i for i, _ in rest]
-        w = self._weights
-        fused = rrf([keys, bm25[:depth], [i for i, _ in vhits]], self._rrf_k,
-                    [w.key, w.bm25, w.meaning])
-        return [Hit(i, s) for i, s in fused[:k]]
+        vhits = self._vsearch(self._embed(query), depth)
+        return Legs(keys, [i for i, _ in rest], [i for i, _ in vhits])
