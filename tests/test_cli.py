@@ -564,3 +564,28 @@ def test_judge_pauses_between_calls_and_resume_redoes_only_the_errors(monkeypatc
     second = json.loads(out.read_text())
     assert len(calls2) == 1 and [bool(v["error"]) for v in second] == [False, False]
     assert second[0]["question_id"] == "a" and second[1]["question_id"] == "b"
+
+
+def test_eval_searcher_gets_the_fusion_weights_from_config(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from app.search import SearchWeights
+    seen = {}
+
+    def spy(*a, **k):
+        seen.update(k)
+        raise _Stop
+
+    store = FakeStore(stored=1)
+    store.load_pieces = lambda project: [SimpleNamespace(page_slug="p", id="p:0")]
+    _wire(monkeypatch, store)
+    q = tmp_path / "q.jsonl"
+    q.write_text('{"id":"a","question":"what does & do?","answerable":false,"source":"synthetic",'
+                 '"split":"dev"}\n')
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text(Path("config/visidata.yaml").read_text(encoding="utf-8")
+                   .replace("bm25_weight: 1.0", "bm25_weight: 0.25"), encoding="utf-8")
+    monkeypatch.setattr("app.cli.Searcher", spy)
+    with pytest.raises(_Stop):
+        main(["eval", "--config", str(cfg), "--data", str(q), "--out", str(tmp_path / "r.json")])
+    assert seen["weights"] == SearchWeights(key=1.0, bm25=0.25, meaning=1.0)

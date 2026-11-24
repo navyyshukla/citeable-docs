@@ -13,6 +13,9 @@ project:
 search:
   top_k: 5
   rrf_k: 60
+  key_weight: 1.0
+  bm25_weight: 1.0
+  meaning_weight: 1.0
   evidence_threshold: 0.02
   vector_index: none
 limits:

@@ -185,3 +185,86 @@ def test_junk_question_returns_no_hits_and_embeds_nothing_in_every_mode(mode, ju
     s = Searcher(PIECES, embed_query=embed, vector_search=lambda v, k: [("quit:0", 1.0)])
     assert s.search(mode, junk, 5) == []
     assert calls == []
+
+
+# --- Plan 7 Task 2: weighted fusion (defaults must reproduce the old ranking exactly) ---
+
+GOLDEN = Path(__file__).parent / "search_golden.json"
+
+
+@pytest.mark.parametrize("weights", [None, "default"])
+def test_default_weights_give_todays_ranking(weights):
+    import json
+
+    from app.search import SearchWeights
+    from tests.search_golden_data import (
+        GOLDEN_PIECES,
+        GOLDEN_QUERIES,
+        golden_embed,
+        golden_vector_search,
+    )
+
+    w = SearchWeights() if weights == "default" else None
+    s = Searcher(GOLDEN_PIECES, embed_query=golden_embed, vector_search=golden_vector_search,
+                 weights=w)
+    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
+    assert len(golden) == 3 * len(GOLDEN_QUERIES) * 2
+    for key, want in golden.items():
+        mode, k, query = key.split("|", 2)
+        got = [[h.piece_id, h.score] for h in s.search(mode, query, int(k))]
+        assert got == want, key  # same ids, same floats (exact, not approximate)
+
+
+def test_rrf_weights_scale_each_list():
+    assert rrf([["a"], ["b"]], k=60, weights=[2.0, 1.0]) == [("a", 2.0 / 61), ("b", 1.0 / 61)]
+    assert rrf([["a"], ["b"]], k=60, weights=[1.0, 3.0])[0] == ("b", 3.0 / 61)
+    # A list with weight 0 adds nothing, not even a zero-score entry.
+    assert rrf([["a"], ["b"]], k=60, weights=[0.0, 1.0]) == [("b", 1.0 / 61)]
+    # None keeps its rank position but scores nobody.
+    assert rrf([[None, "a"]], k=60) == [("a", 1.0 / 62)]
+    with pytest.raises(ValueError):
+        rrf([["a"], ["b"]], weights=[1.0])
+
+
+KEYED = [
+    mk("join:0", "`&`   joins the selected sheets into a new sheet."),
+    mk("plain:0", "what does it do? It does things. What does this do? Do do do."),
+    mk("plain:1", "Other text about what things do."),
+]
+
+
+def _keyed_searcher(weights, meaning):
+    from app.search import SearchWeights
+    return Searcher(KEYED, embed_query=lambda q: [0.0],
+                    vector_search=lambda v, k: [(i, 0.5) for i in meaning][:k],
+                    weights=SearchWeights(**weights))
+
+
+def test_zero_bm25_weight_ignores_keyword_text_but_keeps_exact_key_first():
+    s = _keyed_searcher({"bm25": 0.0}, meaning=[])
+    out = s.search("hybrid", "what does & do?", 5)
+    assert [h.piece_id for h in out] == ["join:0"]  # BM25-only matches are gone
+    s = _keyed_searcher({"bm25": 0.0}, meaning=[])
+    assert s.search("hybrid", "what does it do", 5) == []  # no key, no meaning: nothing
+
+
+def test_a_lone_symbol_query_still_puts_the_defined_section_first_with_tuned_weights():
+    # The meaning side ranks the defined section last (its worst case). A tuned setting from
+    # the Task 3 grid that keeps key_weight >= meaning_weight must still put it first.
+    for w in ({"key": 2.0, "bm25": 0.5, "meaning": 1.5}, {"key": 3.0, "bm25": 0.0, "meaning": 3.0},
+              {"key": 1.0, "bm25": 0.25, "meaning": 1.0}):
+        s = _keyed_searcher(w, meaning=["plain:0", "plain:1", "join:0"])
+        for q in ("what does & do?", "what does `&` do?"):
+            assert s.search("hybrid", q, 3)[0].piece_id == "join:0", (w, q)
+
+
+def test_keyword_and_meaning_modes_ignore_weights():
+    from tests.search_golden_data import GOLDEN_PIECES, golden_embed, golden_vector_search
+
+    from app.search import SearchWeights
+    plain = Searcher(GOLDEN_PIECES, embed_query=golden_embed, vector_search=golden_vector_search)
+    odd = Searcher(GOLDEN_PIECES, embed_query=golden_embed, vector_search=golden_vector_search,
+                   weights=SearchWeights(key=3.0, bm25=0.0, meaning=2.0))
+    for mode in ("keyword", "meaning"):
+        for q in ("what does & do?", "how to hide a column"):
+            assert plain.search(mode, q, 5) == odd.search(mode, q, 5)

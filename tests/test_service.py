@@ -505,3 +505,21 @@ def test_an_unauthorised_visitor_does_not_trigger_the_purge():
     with pytest.raises(AskError) as e:
         svc.ask("bad-token", "what is visidata")
     assert e.value.status == 401
+
+
+def test_searcher_gets_the_fusion_weights_from_config(monkeypatch):
+    from app.search import Searcher, SearchWeights
+    seen = {}
+
+    def spy(*a, **k):
+        seen.update(k)
+        return Searcher(*a, **k)
+
+    monkeypatch.setattr("app.service.Searcher", spy)
+    cfg = CFG.model_copy(update={"search": CFG.search.model_copy(
+        update={"key_weight": 2.0, "bm25_weight": 0.5, "meaning_weight": 1.5})})
+    store = FakeStore()
+    svc = AnswerService(cfg, FakeUsage(), store, lambda: Adapter([Fake()]),
+                        embed_query=lambda t: [0.0])
+    svc.ask("good", "what does & do?")
+    assert seen["weights"] == SearchWeights(key=2.0, bm25=0.5, meaning=1.5)

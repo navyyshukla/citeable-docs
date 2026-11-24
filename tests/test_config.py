@@ -225,3 +225,23 @@ def test_answer_chain_is_gemma_then_groq_without_llama():
     cfg = load_config(CONFIG)
     assert cfg.models.answer_order == ["cloudflare:@cf/google/gemma-4-26b-a4b-it",
                                        "groq:openai/gpt-oss-20b"]
+
+
+def test_search_weights_default_to_one_and_must_be_0_to_10(tmp_path):
+    import pytest
+    from pydantic import ValidationError
+
+    s = load_config(CONFIG).search
+    assert (s.key_weight, s.bm25_weight, s.meaning_weight) == (1.0, 1.0, 1.0)
+    base = CONFIG.read_text(encoding="utf-8")
+    for old, bad in (("bm25_weight: 1.0", "bm25_weight: -0.5"),
+                     ("meaning_weight: 1.0", "meaning_weight: 10.5"),
+                     ("key_weight: 1.0", "key_wieght: 1.0")):
+        assert old in base
+        path = tmp_path / "bad.yaml"
+        path.write_text(base.replace(old, bad), encoding="utf-8")
+        with pytest.raises(ValidationError):
+            load_config(path)
+    path = tmp_path / "ok.yaml"
+    path.write_text(base.replace("bm25_weight: 1.0", "bm25_weight: 0"), encoding="utf-8")
+    assert load_config(path).search.bm25_weight == 0.0

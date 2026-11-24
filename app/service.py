@@ -10,7 +10,7 @@ from app.help_reply import answer_help
 from app.config import Config
 from app.db import DbUnavailable
 from app.llm.base import Adapter, AllProvidersFailed, ProviderError
-from app.search import Searcher
+from app.search import Searcher, SearchWeights
 from app.store import Store
 from app.usage import CapHit, Usage
 from ingest.models import Piece
@@ -81,7 +81,8 @@ class AnswerService:
             searcher = Searcher(
                 pieces, embed_query=self.embed_query,
                 vector_search=lambda v, k: self.store.vector_search(slug, v, k),
-                rrf_k=self.cfg.search.rrf_k)
+                rrf_k=self.cfg.search.rrf_k,
+                weights=SearchWeights.from_cfg(self.cfg.search))
             first = pieces[0]
             self._index = _Index(searcher, {p.id: p for p in pieces}, first.docs_ref,
                                  first.docs_version, first.last_updated)

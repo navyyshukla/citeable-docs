@@ -82,12 +82,38 @@ def key_path(docs: dict[str, str], query: str) -> list[str]:
     return [i for _, i in scored]
 
 
-def rrf(rankings: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
+def rrf(rankings: list[list[str | None]], k: int = 60,
+        weights: list[float] | None = None) -> list[tuple[str, float]]:
+    """Reciprocal rank fusion: each list adds weight * 1/(k + rank) to the pieces in it.
+
+    A None entry holds a rank position without scoring anyone (so BM25 can start after the
+    exact-key sections, as it always has). A list with weight 0 adds nothing at all.
+    """
+    if weights is None:
+        weights = [1.0] * len(rankings)
+    if len(weights) != len(rankings):
+        raise ValueError("rrf needs one weight per ranking")
     scores: dict[str, float] = {}
-    for ranking in rankings:
+    for ranking, w in zip(rankings, weights):
+        if w == 0:
+            continue
         for rank, pid in enumerate(ranking, start=1):
-            scores[pid] = scores.get(pid, 0.0) + 1.0 / (k + rank)
+            if pid is not None:
+                scores[pid] = scores.get(pid, 0.0) + w * (1.0 / (k + rank))
     return sorted(scores.items(), key=lambda x: (-x[1], x[0]))
+
+
+@dataclass(frozen=True)
+class SearchWeights:
+    """Weights of the three hybrid lists. All 1.0 gives exactly the old two-list fusion."""
+    key: float = 1.0
+    bm25: float = 1.0
+    meaning: float = 1.0
+
+    @classmethod
+    def from_cfg(cls, search_cfg) -> "SearchWeights":
+        """From the config's `search` section (key_weight, bm25_weight, meaning_weight)."""
+        return cls(search_cfg.key_weight, search_cfg.bm25_weight, search_cfg.meaning_weight)
 
 
 @dataclass(frozen=True)
@@ -100,15 +126,20 @@ class Searcher:
     def __init__(self, pieces: list[Piece],
                  embed_query: Callable[[str], list[float]] | None = None,
                  vector_search: Callable[[list[float], int], list[tuple[str, float]]] | None = None,
-                 rrf_k: int = 60):
+                 rrf_k: int = 60, weights: SearchWeights | None = None):
         self._docs = {p.id: p.search_text for p in pieces}
         self._bm25 = Bm25(self._docs)
         self._embed, self._vsearch, self._rrf_k = embed_query, vector_search, rrf_k
+        self._weights = weights or SearchWeights()
+
+    def _legs(self, query: str, k: int) -> tuple[list[str], list[tuple[str, float]]]:
+        """The exact-key sections (at most KEY_FIRST) and the other BM25 hits, best first."""
+        keys = key_path(self._docs, query)[:KEY_FIRST]
+        return keys, [(i, s) for i, s in self._bm25.search(query, k) if i not in keys]
 
     def _keyword(self, query: str, k: int) -> list[tuple[str, float]]:
         """Exact-key sections first, then BM25. Scores here are only for ordering."""
-        keys = key_path(self._docs, query)[:KEY_FIRST]
-        rest = [(i, s) for i, s in self._bm25.search(query, k) if i not in keys]
+        keys, rest = self._legs(query, k)
         top = [(i, float(len(keys) - n + max((s for _, s in rest), default=0.0)))
                for n, i in enumerate(keys)]
         return (top + rest)[:k]
@@ -127,6 +158,12 @@ class Searcher:
         vhits = self._vsearch(self._embed(query), max(k, POOL))
         if mode == "meaning":
             return [Hit(i, s) for i, s in vhits[:k]]
-        kw = self._keyword(query, max(k, POOL))
-        fused = rrf([[i for i, _ in kw], [i for i, _ in vhits]], self._rrf_k)
+        # Three lists, keeping the old rank positions: BM25 hits start after the exact-key
+        # sections (None holds those places), and the keyword side is cut at the same depth.
+        depth = max(k, POOL)
+        keys, rest = self._legs(query, depth)
+        bm25: list[str | None] = [None] * len(keys) + [i for i, _ in rest]
+        w = self._weights
+        fused = rrf([keys, bm25[:depth], [i for i, _ in vhits]], self._rrf_k,
+                    [w.key, w.bm25, w.meaning])
         return [Hit(i, s) for i, s in fused[:k]]

@@ -28,6 +28,11 @@ class ProjectCfg(_Strict):
 class SearchCfg(_Strict):
     top_k: int = 5
     rrf_k: int = 60
+    # Hybrid fusion weights for the three lists (exact-key sections, BM25, meaning).
+    # All 1.0 reproduces the original equal-weight fusion exactly (Plan 7).
+    key_weight: float = Field(1.0, ge=0, le=10)
+    bm25_weight: float = Field(1.0, ge=0, le=10)
+    meaning_weight: float = Field(1.0, ge=0, le=10)
     evidence_threshold: float = 0.0
     # "none": exact vector search (fast for thousands of pieces); "hnsw": approximate index for
     # large docs sets. Measured in spike S11: exact is 35 ms at 14k pieces, the index 0.3 ms.

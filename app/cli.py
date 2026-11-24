@@ -16,7 +16,7 @@ from app.llm.build import build_adapter
 from app.llm.base import ProviderError
 from app.llm.cloudflare import CloudflareClient, embed_texts
 from app.llm.gemini import GeminiProvider
-from app.search import Searcher
+from app.search import Searcher, SearchWeights
 from app.store import Store
 from app.usage import Usage
 from evals.runner import (RetrievalRow, run_answers, run_retrieval, summarize_answers, summarize_retrieval,
@@ -106,6 +106,7 @@ def cmd_eval(args) -> int:
         embed_query=lambda t: embed_texts(cf, cfg.models.embedding, [t], 1)[0],
         vector_search=lambda v, k: store.vector_search(cfg.project.slug, v, k),
         rrf_k=cfg.search.rrf_k,
+        weights=SearchWeights.from_cfg(cfg.search),
     )
     modes = args.modes.split(",")
     retrieval: dict = {}
