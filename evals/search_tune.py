@@ -26,7 +26,8 @@ DEPTH = 30  # each list is collected this deep; the live search uses 20 (POOL)
 TOP_KS = (1, 3, 5, 8, 10)
 SEALED = ("heldout.jsonl", "heldout2.jsonl", "refusal.jsonl")
 DATA_DIR = Path(__file__).parent / "data"
-TUNING_SETS = ("evals/data/dev.jsonl", "evals/data/synthetic-checked.jsonl")
+TUNING_SETS = ("evals/data/dev.jsonl", "evals/data/synthetic-checked.jsonl",
+               "evals/data/commands.jsonl")
 
 
 class SealedSetError(ValueError):

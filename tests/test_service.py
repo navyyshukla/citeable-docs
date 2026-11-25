@@ -170,9 +170,10 @@ def test_ask_logs_retrieved_piece_ids():
 
 
 def test_below_threshold_abstains_without_adapter_call():
-    store = FakeStore(vector_hits=(("rows:0", 0.5),))  # found by one search only: 1/61
+    # Tuned weights (D31): a word match alone (BM25 0.25/61) is below the 0.020 gate.
+    store = FakeStore(vector_hits=())
     svc, usage, _, provider, made = make(store=store)
-    r = svc.ask("good", "zzzz nothing")
+    r = svc.ask("good", "sort rows")
     assert r.status == "abstained" and provider.answer_calls == 0  # no answer call, only the classifier
     assert usage.finished[0][1]["status"] == "abstained" and usage.finished[0][1]["llm_calls"] == 1
 
@@ -523,3 +524,12 @@ def test_searcher_gets_the_fusion_weights_from_config(monkeypatch):
                         embed_query=lambda t: [0.0])
     svc.ask("good", "what does & do?")
     assert seen["weights"] == SearchWeights(key=2.0, bm25=0.5, meaning=1.5)
+
+
+def test_a_top_meaning_match_alone_passes_the_gate_with_the_tuned_weights():
+    # D31: meaning weight 2 makes a meaning-only top hit 2/61 = 0.0328, above the 0.020 gate:
+    # plainly worded questions with no shared words still reach the model.
+    store = FakeStore(vector_hits=(("rows:0", 0.5),))
+    svc, usage, _, provider, made = make(store=store)
+    r = svc.ask("good", "zzzz nothing")
+    assert r.status == "answered" and provider.answer_calls == 1

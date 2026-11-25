@@ -1,0 +1,14 @@
+{"id": "c-001", "question": "What does gy do in the directory sheet?", "answerable": true, "gold_page": "dirsheet", "gold_heading": null, "source": "agent-made", "split": "dev"}
+{"id": "c-002", "question": "What happens when I press zz on a graph?", "answerable": true, "gold_page": "graph", "gold_heading": "graph multiple", "source": "agent-made", "split": "dev"}
+{"id": "c-003", "question": "What does g^ do?", "answerable": true, "gold_page": "edit", "gold_heading": "rename columns", "source": "agent-made", "split": "dev"}
+{"id": "c-004", "question": "what does z( do", "answerable": true, "gold_page": "columns", "gold_heading": "expand columns", "source": "agent-made", "split": "dev"}
+{"id": "c-005", "question": "what is zM used for?", "answerable": true, "gold_page": "columns", "gold_heading": "expand columns", "source": "agent-made", "split": "dev"}
+{"id": "c-006", "question": "What does Shift+Z do?", "answerable": true, "gold_page": "split", "gold_heading": "viewing two sheets", "source": "agent-made", "split": "dev"}
+{"id": "c-007", "question": "What does Ctrl+^ do?", "answerable": true, "gold_page": "navigate", "gold_heading": "move between sheets", "source": "agent-made", "split": "dev"}
+{"id": "c-008", "question": "what does the keymax aggregator give me", "answerable": true, "gold_page": "group", "gold_heading": null, "source": "agent-made", "split": "dev"}
+{"id": "c-009", "question": "what rows does g, select?", "answerable": true, "gold_page": "rows", "gold_heading": "subset", "source": "agent-made", "split": "dev"}
+{"id": "c-010", "question": "How do I use z/ to search?", "answerable": true, "gold_page": "navigate", "gold_heading": "search within a sheet", "source": "agent-made", "split": "dev"}
+{"id": "c-011", "question": "what does gd do in a graph", "answerable": true, "gold_page": "graph", "gold_heading": "graph multiple", "source": "agent-made", "split": "dev"}
+{"id": "c-012", "question": "what type does z# set a column to?", "answerable": true, "gold_page": "columns", "gold_heading": "column types", "source": "agent-made", "split": "dev"}
+{"id": "c-013", "question": "What is the dir_hidden option?", "answerable": true, "gold_page": "dirsheet", "gold_heading": null, "source": "agent-made", "split": "dev"}
+{"id": "c-014", "question": "what does g Ctrl+O do", "answerable": true, "gold_page": "dirsheet", "gold_heading": null, "source": "agent-made", "split": "dev"}

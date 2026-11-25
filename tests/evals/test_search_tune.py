@@ -152,7 +152,7 @@ def test_a_file_carrying_a_sealed_id_is_refused():
 
 def test_the_tuning_sets_are_allowed():
     from evals.schema import load_questions
-    for name in ("dev.jsonl", "synthetic-checked.jsonl"):
+    for name in ("dev.jsonl", "synthetic-checked.jsonl", "commands.jsonl"):
         path = Path("evals/data") / name
         check_not_sealed(path, load_questions(path))
 

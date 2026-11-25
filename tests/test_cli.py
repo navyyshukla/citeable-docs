@@ -584,8 +584,8 @@ def test_eval_searcher_gets_the_fusion_weights_from_config(monkeypatch, tmp_path
                  '"split":"dev"}\n')
     cfg = tmp_path / "c.yaml"
     cfg.write_text(Path("config/visidata.yaml").read_text(encoding="utf-8")
-                   .replace("bm25_weight: 1.0", "bm25_weight: 0.25"), encoding="utf-8")
+                   .replace("bm25_weight: 0.25", "bm25_weight: 0.5"), encoding="utf-8")
     monkeypatch.setattr("app.cli.Searcher", spy)
     with pytest.raises(_Stop):
         main(["eval", "--config", str(cfg), "--data", str(q), "--out", str(tmp_path / "r.json")])
-    assert seen["weights"] == SearchWeights(key=1.0, bm25=0.25, meaning=1.0)
+    assert seen["weights"] == SearchWeights(key=3.0, bm25=0.5, meaning=2.0)
