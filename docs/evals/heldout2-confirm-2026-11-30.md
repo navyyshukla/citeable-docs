@@ -70,3 +70,30 @@ different idea than ranking the same 20 pieces again.
 
 **Limits:** 95 sealed questions (about 1-2 questions are noise); the reranker probe is 62
 questions and one run; "cited the right page" is not "correct" (no hand grading).
+
+## 4. Bigger reranker test and the decision (owner asked: "test it on more questions, then decide")
+
+Same reranker, same tuned top 20, on the two held-out sets (both already spent for tuning, so
+using them here costs nothing): `heldout` 98 + `heldout2` 92 (3 calls failed) = 190 questions.
+Meaning search ran in memory from the stored embeddings (exact cosine, as in the database; the
+first attempt hung on a database call for 2 hours and was stopped). Check: the top 5 matched the
+confirm run's saved top 5 for 92 of 92 heldout2 questions. Rows: `evals/results/rerank-probe2.jsonl`.
+"rerank10" re-orders only the top 10 (same reranker scores).
+
+| right page in top 1 / 3 / 5 | tuned search | reranker over top 20 | reranker over top 10 |
+|---|---|---|---|
+| heldout (98) | 57 / 79 / 88 | 54 / 74 / 85 | 57 / 75 / 87 |
+| heldout2 (92) | 43 / 67 / 73 | 43 / 62 / 71 | 46 / 61 / 74 |
+| both (190) | 100 / 146 / **161** | 97 / 136 / **156** | 103 / 136 / **161** |
+
+- Reranker over the top 20: 12 questions move into the top 5, 17 move out (net -5); top 3 drops 10.
+- With the tuning-set probe: 252 questions, top 5 215 -> 211.
+- The right page is somewhere in the top 20 for 185 of 190: the problem is ordering, but this
+  small reranker (it reads at most 512 tokens of each piece) orders our docs pieces worse than the
+  tuned fusion does.
+- Delay: median 0.81 s, 1 in 10 over 2.4 s, worst 28 s. About 250 neurons for this test.
+
+**Decision (made by Claude at the owner's request, 2026-11-30): do NOT add the reranker.** It
+lowers the right page in the top 5 on 190 independent questions, adds about a second per
+question and another model that can fail. D31's weights stay. Revisit only with a stronger
+reranker or a blended fourth list (option C), confirmed on a new sealed set.
