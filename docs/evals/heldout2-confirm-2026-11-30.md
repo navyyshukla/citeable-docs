@@ -97,3 +97,38 @@ confirm run's saved top 5 for 92 of 92 heldout2 questions. Rows: `evals/results/
 lowers the right page in the top 5 on 190 independent questions, adds about a second per
 question and another model that can fail. D31's weights stay. Revisit only with a stronger
 reranker or a blended fourth list (option C), confirmed on a new sealed set.
+
+## 5. Hand grades of the confirm-run answers (2026-11-30)
+
+28 of the 78 answers, blind and shuffled (`evals/results/grading-sheet-h2.md`): group A = all 13
+answers citing a page other than the expected one; group B = a random 15 of the 65 citing the
+expected page (seed 20261130). The owner graded all 28 first. Then a fresh Opus reviewer graded them
+blind (not shown the owner's grades or the groups) under the owner's clarified rule: **correct = a
+user who follows the answer gets what the question asks for; missing extra detail does not make
+it wrong; wrong = false, misleading, or it would not work.** Claude settled every disagreement and
+checked VisiData's source where a key was in doubt. Final labels: `evals/results/human-labels-h2.jsonl`
+(git-ignored; the owner's raw grades are kept unchanged in `human-grades-h2.txt`).
+
+| | owner | reviewer | final |
+|---|---|---|---|
+| group A (13, cited another page) | 10 correct | 7 correct | **7 correct, 6 wrong** |
+| group B (15, cited the expected page) | 12 correct | 15 correct | **15 correct** |
+
+- They agreed on 17 of 28. Five owner "wrong" became correct (w-117, w-074, w-101, w-044, w-078: the
+  owner marked them for missing detail, but each works as given). Five owner "correct" became wrong:
+  - w-104: says `]` sorts oldest first; in VisiData `]` sorts descending (the known sorting-page error).
+  - w-012: says type `g*` *regex*/*subst*; VisiData asks for search and replace in two fields, so
+    `old/new` typed as one string does nothing (checked `visidata/features/regex.py`, stable). **New
+    docs error:** the Editing page's command table still shows the old one-line form.
+  - w-038: answers "summarize a column" with `=`, which adds a per-row column, not a summary.
+  - w-046: answers "give selected entries one name" with `g^` (renames columns); the task is `ge`.
+  - w-033: says to use `vd.editCellBindings` but not where (`~/.visidatarc`) or how; the user
+    cannot act on it (borderline).
+- Kept as the owner graded: w-039 wrong (both); w-010 correct (borderline: its first and third ways
+  work, its middle line repeats the outdated `g*` one-line form).
+- **Estimate for all 78 answers:** group A 7 of 13 correct; group B 15 of 15 suggests nearly all 65
+  are correct (a sample of 15 cannot rule out a few wrong). About **72 of 78 answers correct
+  (~92%)**, about 72 of 95 questions answered correctly (~76%); 17 were refused.
+- Lesson: citing an unexpected page is a real warning sign (6 of 13 wrong), and 2 of the 6 come
+  from errors in the docs themselves, which the assistant repeats faithfully.
+- Limits: one human grader and one AI reviewer; the B estimate rests on 15 answers.
