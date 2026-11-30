@@ -266,7 +266,11 @@ def test_evals_page_gets_extra_sections_from_a_sets_spec(tmp_path):
                         "verdicts": str(tmp_path / "hv.json")},
             "models": {"gemma": {"dev": dev, "refusal": refusal}},
             "search_change": {"questions": str(tmp_path / "held.jsonl"), "before": held,
-                              "after": held, "labels": str(tmp_path / "labels.jsonl")}}
+                              "after": held, "labels": str(tmp_path / "h-final.jsonl"),
+                              "owner_labels": str(tmp_path / "h-owner.jsonl")}}
+    # a trailing blank line must not break the labels reader
+    (tmp_path / "h-final.jsonl").write_text('{"question_id": "h-001", "correct": true}\n\n')
+    (tmp_path / "h-owner.jsonl").write_text('{"question_id": "h-001", "correct": false}\n')
     pieces = {"sort:1": Piece("sort:1", "sort", "Sort rows", "https://www.visidata.org/docs/sort/",
                               "", ("Sort",), "t", "stable", None, None)}
     out = tmp_path / "evals.html"
@@ -279,4 +283,6 @@ def test_evals_page_gets_extra_sections_from_a_sets_spec(tmp_path):
     assert "The answer models side by side" in page
     assert "Better search: before and after on a new sealed set" in page
     assert "right page in the top 5: 1/1" in page
+    assert "owner&#x27;s grade correct" in page or "owner's grade correct" in page
+    assert "differs from the owner&#x27;s on 1 of 1" in page or "differs from the owner's on 1 of 1" in page
     assert "AI-checked only, not human-checked" in page

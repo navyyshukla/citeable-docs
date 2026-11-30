@@ -106,11 +106,15 @@ def _sets_sections(sets: dict, pieces) -> list:
                                    for name, files in sets["models"].items()}))
     if "search_change" in sets:
         s = sets["search_change"]
-        labels = {d["question_id"]: bool(d["correct"]) for d in map(
-            json.loads, Path(s["labels"]).read_text(encoding="utf-8").splitlines()) if d} \
-            if s.get("labels") else {}
+        def grades(key: str) -> dict[str, bool]:
+            if not s.get(key):
+                return {}
+            lines = Path(s[key]).read_text(encoding="utf-8").splitlines()
+            return {d["question_id"]: bool(d["correct"])
+                    for d in (json.loads(x) for x in lines if x.strip())}
         out.append(search_change_section(_load_run(s["before"]), _load_run(s["after"]),
-                                         load_questions(Path(s["questions"])), pieces, labels))
+                                         load_questions(Path(s["questions"])), pieces,
+                                         grades("labels"), grades("owner_labels")))
     return out
 
 

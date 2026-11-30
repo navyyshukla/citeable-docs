@@ -141,6 +141,24 @@ class Config(_Strict):
     site: SiteCfg
 
 
+def gate_problems(s: SearchCfg) -> list[str]:
+    """The evidence gate (`evidence_threshold`) is compared with fused scores, so it depends on
+    the weights. D31 chose the gate so that a piece found only by meaning search passes and one
+    found only by word match (BM25) is refused. Returns what breaks that, if anything; re-derive
+    the gate when this is not empty (docs/ops/deploy.md)."""
+    if s.evidence_threshold <= 0:
+        return []
+    top = 1 / (s.rrf_k + 1)  # best possible score from one list, per unit of weight
+    out = []
+    if s.meaning_weight * top < s.evidence_threshold:
+        out.append(f"a meaning-only top hit scores {s.meaning_weight * top:.4f}, below the gate "
+                   f"{s.evidence_threshold}: such questions would be refused without a model call")
+    if s.bm25_weight * top >= s.evidence_threshold:
+        out.append(f"a BM25-only top hit scores {s.bm25_weight * top:.4f}, at or above the gate "
+                   f"{s.evidence_threshold}: word-match-only results would no longer be refused")
+    return out
+
+
 def load_config(path: Path | str) -> Config:
     with open(path, encoding="utf-8") as f:
         return Config.model_validate(yaml.safe_load(f))

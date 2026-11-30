@@ -151,7 +151,8 @@ all 1.0 gives the old equal-weight fusion exactly (golden test). `rrf_k` is 60, 
 refuses without a model call. On these weights a meaning-only top hit scores 2/61 = 0.033 and a
 keyword-only one at most 0.25/61 = 0.004, so 0.020 refuses only word-match-only results. **Any
 weight change moves the score scale: re-derive the threshold and re-run the refusal set (it must
-stay 60/60).** Reasons and measurements: decisions D31, D32. Tune offline with
+stay 60/60).** `tests/test_search_gate.py` fails when the weights and the gate stop agreeing
+(`gate_problems` in `app/config.py`). Reasons and measurements: decisions D31, D32. Tune offline with
 `python -m evals.search_tune collect` / `grid` (it refuses the sealed question files).
 
 ## Building and reviewing `evals.html`

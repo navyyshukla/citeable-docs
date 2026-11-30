@@ -129,9 +129,11 @@ def _page_in_top(row: dict, q: EvalQuestion | None, pieces: dict[str, Piece], k:
 
 
 def search_change_section(before: dict, after: dict, questions: list[EvalQuestion],
-                          pieces: dict[str, Piece], labels: dict[str, bool]) -> Section:
+                          pieces: dict[str, Piece], labels: dict[str, bool],
+                          owner_labels: dict[str, bool] | None = None) -> Section:
     """Plan 7: today's search against the re-weighted search on a set sealed before tuning.
-    `before` is a retrieval-only run, `after` one run with answers; `labels` are hand grades."""
+    `before` is a retrieval-only run, `after` one run with answers; `labels` are the final grades
+    (owner + AI review), `owner_labels` the owner's own grades before review."""
     by_id = {q.id: q for q in questions}
 
     def ret(run: dict) -> list[dict]:
@@ -159,30 +161,40 @@ def search_change_section(before: dict, after: dict, questions: list[EvalQuestio
         Stat("answers with an invalid citation",
              sum(1 for x in ans if x["invalid_citations"]), len(ans)),
     ]
+    owner_labels = owner_labels or {}
     for label, group in (("answers citing the expected page and section", gold),
                          ("answers citing another page or section", other)):
-        graded = [labels[x["id"]] for x in group if x["id"] in labels]
-        if graded:
-            stats.append(Stat(f"hand-graded correct, {label}", sum(graded), len(graded)))
+        for who, lab in (("owner's grade", owner_labels), ("final grade (owner + AI review)", labels)):
+            graded = [lab[x["id"]] for x in group if x["id"] in lab]
+            if graded:
+                stats.append(Stat(f"{who} correct, {label}", sum(graded), len(graded)))
+    both = [i for i in labels if i in owner_labels]
+    changed = sum(labels[i] != owner_labels[i] for i in both)
     notes = [
         "The search weights were tuned only on other question sets (dev, AI-checked generated "
         "questions, hand-written command questions). This set was sealed before tuning and run "
         "once afterwards; nothing was changed after that run.",
-        "Goal: the right page in the top 5 for at least 88% of questions. Reached on the tuning "
-        "sets, not met here: the gain is real but smaller on new questions.",
+        "Goal: the right page in the top 5 for at least 88% of questions. Reached on dev and "
+        "AI-checked generated questions (42 of 48), not met here: the gain is real but smaller "
+        "on new questions.",
         "The 'before' run measured search only, so the answer numbers have no 'before' on this "
         "set.",
         "All of these questions are answerable; a refusal here is a miss. The refusal test "
         "stayed at 60/60 with the new weights.",
-        "Hand grades: a sample of answers graded by the project owner, then re-checked blind by "
-        "an AI reviewer; disagreements were settled by reading VisiData's source. Answers citing "
-        "the expected page and section are a random sample; the others are all of them.",
-        "A reranker (a second model that re-orders the top 20) was tested on 252 questions and "
-        "made the ranking worse, so it was not added (decision D32).",
+        "Grades: a sample of answers graded by the project owner, then re-graded blind by an AI "
+        "reviewer; an AI (Claude) settled the disagreements, checking VisiData's source where a "
+        "key was in doubt"
+        + (f", and the final grade differs from the owner's on {changed} of {len(both)} answers"
+           if both else "")
+        + ". Answers citing the expected page and section are a random sample; the others are "
+        "all of them.",
+        "A reranker (a second model that re-orders the top 20) made the top 5 worse on 190 "
+        "held-out questions (161 -> 156) and changed little on the tuning questions, so it was "
+        "not added (decision D32).",
         "The failures of this set have now been read, so it is spent for tuning.",
         "The held-out section above ran with the old search (equal weights), before this change.",
     ]
     return Section("Better search: before and after on a new sealed set",
                    "Generated questions in plain wording, kept only where two AI readers agreed "
-                   "they match their page. Not human-checked; some answers hand-graded.",
+                   "they match their page. Not human-checked; a sample of answers graded by the owner and an AI reviewer.",
                    stats, notes, lines)

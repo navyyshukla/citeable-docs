@@ -34,6 +34,7 @@
     "questions": "evals/data/heldout2.jsonl",
     "before": "evals/results/h2-baseline.json",
     "after": "evals/results/h2-tuned.json",
-    "labels": "evals/results/human-labels-h2.jsonl"
+    "labels": "evals/results/human-labels-h2.jsonl",
+    "owner_labels": "evals/results/owner-labels-h2.jsonl"
   }
 }

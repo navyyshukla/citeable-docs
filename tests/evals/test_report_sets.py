@@ -162,15 +162,34 @@ def test_search_change_section_shows_before_and_after_retrieval_and_after_answer
     assert st["of the answered, cited the right page (any section)"] == (2, 3)
     assert st["of the answered, cited the right page and section"] == (1, 3)
     assert st["answers with an invalid citation"] == (0, 3)
-    assert st["hand-graded correct, answers citing the expected page and section"] == (1, 1)
-    assert st["hand-graded correct, answers citing another page or section"] == (1, 2)
+    assert st["final grade (owner + AI review) correct, answers citing the expected page and section"] == (1, 1)
+    assert st["final grade (owner + AI review) correct, answers citing another page or section"] == (1, 2)
     notes = " ".join(s.notes).lower()
     assert "once" in notes and "not met" in notes and "reranker" in notes and "spent" in notes
     assert "no 'before'" in notes
     assert "old search" in notes
+    # honest wording: the goal was met on two named sets; the reranker lost on the held-out sets
+    assert "dev and ai-checked generated questions" in notes
+    assert "190 held-out questions" in notes and "252" not in notes
+    assert "hand-graded" not in " ".join(x.label for x in s.stats)
+
+
+def test_search_change_section_shows_owner_grades_next_to_final_and_who_settled():
+    r = run([arow("w-001", cited=("sort:1",)), arow("w-002", cited=("join:1",))],
+            [ret("w-001", ["sort:1"], True), ret("w-002", ["join:1"])])
+    r["answers"]["hybrid"][0]["cited_gold"] = True
+    r["answers"]["hybrid"][1]["cited_gold"] = False
+    final = {"w-001": True, "w-002": False}
+    owner = {"w-001": False, "w-002": False}
+    s = search_change_section(r, r, SQ[:2], PIECES, final, owner)
+    st = {x.label: (x.k, x.n) for x in s.stats}
+    assert st["owner's grade correct, answers citing the expected page and section"] == (0, 1)
+    assert st["final grade (owner + AI review) correct, answers citing the expected page and section"] == (1, 1)
+    notes = " ".join(s.notes)
+    assert "an AI (Claude) settled" in notes and "1 of 2" in notes  # final differs from owner on 1 of 2
 
 
 def test_search_change_section_without_labels_has_no_hand_grade_stats():
     r = run([arow("w-001")], [ret("w-001", ["sort:1"], True)])
     s = search_change_section(r, r, SQ[:1], PIECES, {})
-    assert not [x for x in s.stats if "hand-graded" in x.label]
+    assert not [x for x in s.stats if "grade" in x.label]
