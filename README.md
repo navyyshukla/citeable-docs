@@ -31,7 +31,7 @@ What a visitor gets:
         │                                              ├─ about the assistant ─► Help card (+ model reply from a fact sheet)
         │                                              └─ anything else
         ▼
- search the docs (keyword + exact key path + meaning search, rank-fused) ─► enough evidence?
+ search the docs (exact key path + keyword + meaning search, weighted rank fusion) ─► enough evidence?
         │ no ─► "I couldn't find this" + closest pages (no model call)
         ▼ yes
  answer model (Cloudflare Workers AI, with Groq as the fallback; if both fail, an honest "busy" message)
@@ -51,17 +51,17 @@ What a visitor gets:
 The `/evals` page shows every measured result with its count, range and caveats. In short:
 - **It refuses what the docs do not cover:** 60 of 60 hand-written questions the docs do not answer (near-miss features, other tools, off-topic, attempts to override its rules, vague questions, code requests) were refused in each of 3 runs, plus 9 of 9 on the development set in each of 5 runs. Nothing was answered by guessing.
 - **On 98 questions nobody tuned for** (a sealed set, generated from docs pieces no earlier test used and kept only when two independent AI readers agreed): it answered 74 (76%, 95% range 66 to 83%) and cited the right docs page in 66 of those 74; 24 got "not found", mostly because the right page was not found by search. No invalid citations in any run.
+- **Better search, confirmed once on a second sealed set of 95 questions:** after re-weighting how the three searches are combined, the right docs page is in the top 5 for 76 of 95 (was 72, 76% -> 80%; the goal of 88% was reached on the tuning sets but not here), and the right page and section for 69 (was 59). In that run it answered 78 of 95; a hand-graded sample (owner, re-checked blind by an AI reviewer) found 15 of 15 correct where it cited the expected page and section, and 7 of 13 where it cited another page or section. About 72 of the 78 answers are estimated correct. A reranker was tested on 252 questions and made ranking worse, so it was not added.
 - **Classifier and cards:** 62 of 62 test questions routed correctly with the main model, with no real how-to question sent to a card.
 - **The backup models were measured too** and one was removed: a smaller model answered 9 of 60 questions the docs do not cover, so the answer chain is now the main model and Groq, then an honest "busy" message.
 
-These sets are small: one question moves a rate by about 5 points. The held-out labels are AI-checked only and no human has graded those answers yet; the AI judge used for part of the checking is a rough filter that cannot see docs errors; and the docs contain at least one error the assistant repeats (the sort page's `[` and `]` keys). Friends' questions in the beta are the next held-out check.
+These sets are small: one question moves a rate by about 5 points. The held-out questions are AI-checked only, and only a sample of answers is hand-graded; the AI judge used for part of the checking is a rough filter that cannot see docs errors; and the docs contain errors the assistant repeats (the sort page's `[` and `]` keys; the editing page's one-line `g*` *regex*/*subst*). Friends' questions in the beta are the next held-out check.
 
 Known limits: no memory between questions (follow-up questions like "what else?" cannot be answered yet); free-tier cold starts; search misses some plainly worded questions; answer quality depends on what the docs say.
 
 ## What is next
 
-- **Better search for plainly worded questions** (designed, not built): the measured main limit is search, not the model. The right docs page was in the top 5 results for 84% of the sealed held-out questions, and when it was, the assistant answered 94% of the time. The plan re-weights how the keyword and meaning searches are combined, tuned on the development sets and confirmed once on a new sealed question set (`docs/superpowers/plans/2026-11-13-plan-7-better-search.md`).
-- **Hand-grading a sample of answers**, the one true quality measure still missing.
+- **Search is still the main limit:** the right page is in the top 20 for 185 of 190 held-out questions but not always in the top 5. Re-weighting (done, decision D31) helped; a small reranker made it worse (D32). Next ideas are better docs pieces for the pages that miss most, or a stronger reranker, each confirmed on a new sealed set.
 - **A closed beta** with a few friends; their real questions become the next held-out test set.
 
 ## Repository map

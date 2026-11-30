@@ -90,7 +90,8 @@ def _load_run(path) -> dict:
 
 def _sets_sections(sets: dict, pieces) -> list:
     """The extra /evals sections from a spec of saved run files (see evals/data/report-sets.json)."""
-    from evals.report_sets import heldout_section, models_section, refusal_section
+    from evals.report_sets import (heldout_section, models_section, refusal_section,
+                                    search_change_section)
     from evals.schema import load_questions
     out = []
     if "refusal" in sets:
@@ -103,6 +104,13 @@ def _sets_sections(sets: dict, pieces) -> list:
     if "models" in sets:
         out.append(models_section({name: {k: _load_run(p) for k, p in files.items()}
                                    for name, files in sets["models"].items()}))
+    if "search_change" in sets:
+        s = sets["search_change"]
+        labels = {d["question_id"]: bool(d["correct"]) for d in map(
+            json.loads, Path(s["labels"]).read_text(encoding="utf-8").splitlines()) if d} \
+            if s.get("labels") else {}
+        out.append(search_change_section(_load_run(s["before"]), _load_run(s["after"]),
+                                         load_questions(Path(s["questions"])), pieces, labels))
     return out
 
 

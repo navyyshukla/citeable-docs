@@ -119,3 +119,70 @@ def models_section(model_runs: dict[str, dict[str, dict]]) -> Section:
     return Section("The answer models side by side",
                    "Same questions, each model forced alone. Fallback models only answer when the "
                    "main model fails.", [], notes, lines)
+
+
+def _page_in_top(row: dict, q: EvalQuestion | None, pieces: dict[str, Piece], k: int) -> bool:
+    if q is None or q.gold_page is None:
+        return False
+    wanted = {q.gold_page, *q.also_gold_pages}
+    return any(pieces[i].page_slug in wanted for i in (row.get("top_ids") or [])[:k] if i in pieces)
+
+
+def search_change_section(before: dict, after: dict, questions: list[EvalQuestion],
+                          pieces: dict[str, Piece], labels: dict[str, bool]) -> Section:
+    """Plan 7: today's search against the re-weighted search on a set sealed before tuning.
+    `before` is a retrieval-only run, `after` one run with answers; `labels` are hand grades."""
+    by_id = {q.id: q for q in questions}
+
+    def ret(run: dict) -> list[dict]:
+        return [x for x in (run.get("retrieval") or {}).get("hybrid", []) if x["answerable"]]
+
+    lines = []
+    for k in (1, 3, 5):
+        counts = [(sum(_page_in_top(x, by_id.get(x["id"]), pieces, k) for x in rows), len(rows))
+                  for rows in (ret(before), ret(after))]
+        lines.append(f"right page in the top {k}: {fraction_text(*counts[0])} -> "
+                     f"{fraction_text(*counts[1])}")
+    counts = [(sum(1 for x in rows if x["hit"]), len(rows)) for rows in (ret(before), ret(after))]
+    lines.append(f"right page and section in the top 5: {fraction_text(*counts[0])} -> "
+                 f"{fraction_text(*counts[1])}")
+
+    rows = [x for x in _answer_rows(after) if x["status"] != "error"]
+    ans = [x for x in rows if x["status"] == "answered"]
+    gold = [x for x in ans if x.get("cited_gold")]
+    other = [x for x in ans if not x.get("cited_gold")]
+    stats = [
+        Stat("answered", len(ans), len(rows)),
+        Stat("of the answered, cited the right page (any section)",
+             sum(_cited_page(x, by_id.get(x["id"]), pieces) for x in ans), len(ans)),
+        Stat("of the answered, cited the right page and section", len(gold), len(ans)),
+        Stat("answers with an invalid citation",
+             sum(1 for x in ans if x["invalid_citations"]), len(ans)),
+    ]
+    for label, group in (("answers citing the expected page and section", gold),
+                         ("answers citing another page or section", other)):
+        graded = [labels[x["id"]] for x in group if x["id"] in labels]
+        if graded:
+            stats.append(Stat(f"hand-graded correct, {label}", sum(graded), len(graded)))
+    notes = [
+        "The search weights were tuned only on other question sets (dev, AI-checked generated "
+        "questions, hand-written command questions). This set was sealed before tuning and run "
+        "once afterwards; nothing was changed after that run.",
+        "Goal: the right page in the top 5 for at least 88% of questions. Reached on the tuning "
+        "sets, not met here: the gain is real but smaller on new questions.",
+        "The 'before' run measured search only, so the answer numbers have no 'before' on this "
+        "set.",
+        "All of these questions are answerable; a refusal here is a miss. The refusal test "
+        "stayed at 60/60 with the new weights.",
+        "Hand grades: a sample of answers graded by the project owner, then re-checked blind by "
+        "an AI reviewer; disagreements were settled by reading VisiData's source. Answers citing "
+        "the expected page and section are a random sample; the others are all of them.",
+        "A reranker (a second model that re-orders the top 20) was tested on 252 questions and "
+        "made the ranking worse, so it was not added (decision D32).",
+        "The failures of this set have now been read, so it is spent for tuning.",
+        "The held-out section above ran with the old search (equal weights), before this change.",
+    ]
+    return Section("Better search: before and after on a new sealed set",
+                   "Generated questions in plain wording, kept only where two AI readers agreed "
+                   "they match their page. Not human-checked; some answers hand-graded.",
+                   stats, notes, lines)

@@ -129,3 +129,48 @@ def test_heldout_reports_run_one_with_the_range_over_all_runs():
 def test_refusal_notes_say_the_classifier_is_not_in_this_test():
     s = refusal_section([refused()])
     assert any("classifier" in n for n in s.notes)
+
+
+# --- Plan 7: search before/after on a new sealed set ---------------------------------------------
+from evals.report_sets import search_change_section  # noqa: E402
+
+SQ = [EvalQuestion(id=f"w-{i:03d}", question=f"q{i}?", answerable=True, gold_page="sort",
+                   gold_heading="Sort", source="synthetic", split="heldout") for i in range(1, 5)]
+
+
+def ret(id, top, hit=False):
+    return {**rrow(id, top), "hit": hit}
+
+
+def test_search_change_section_shows_before_and_after_retrieval_and_after_answers():
+    before = run([], [ret("w-001", ["join:1", "sort:1"]), ret("w-002", ["join:1"] * 5),
+                      ret("w-003", ["sort:1"], True), ret("w-004", ["join:1"] * 5)])
+    after_ans = [arow("w-001", cited=("sort:1",)), arow("w-002", cited=("join:1",)),
+                 arow("w-003", "abstained", cited=()), arow("w-004", cited=("sort:2",))]
+    after_ans[0]["cited_gold"] = True   # right page and section
+    after_ans[3]["cited_gold"] = False  # right page, other section
+    after = run(after_ans, [ret("w-001", ["sort:1"], True), ret("w-002", ["join:1", "join:1", "sort:2"]),
+                            ret("w-003", ["sort:1"], True), ret("w-004", ["join:1"] * 5)])
+    labels = {"w-001": True, "w-002": False, "w-004": True}
+    s = search_change_section(before, after, SQ, PIECES, labels)
+    text = "\n".join(s.lines)
+    assert "right page in the top 1: 1/4" in text and "-> 2/4" in text   # before w-003; after w-001, w-003
+    assert "right page in the top 5: 2/4" in text and "-> 3/4" in text
+    assert "right page and section in the top 5: 1/4" in text and "-> 2/4" in text
+    st = {x.label: (x.k, x.n) for x in s.stats}
+    assert st["answered"] == (3, 4)
+    assert st["of the answered, cited the right page (any section)"] == (2, 3)
+    assert st["of the answered, cited the right page and section"] == (1, 3)
+    assert st["answers with an invalid citation"] == (0, 3)
+    assert st["hand-graded correct, answers citing the expected page and section"] == (1, 1)
+    assert st["hand-graded correct, answers citing another page or section"] == (1, 2)
+    notes = " ".join(s.notes).lower()
+    assert "once" in notes and "not met" in notes and "reranker" in notes and "spent" in notes
+    assert "no 'before'" in notes
+    assert "old search" in notes
+
+
+def test_search_change_section_without_labels_has_no_hand_grade_stats():
+    r = run([arow("w-001")], [ret("w-001", ["sort:1"], True)])
+    s = search_change_section(r, r, SQ[:1], PIECES, {})
+    assert not [x for x in s.stats if "hand-graded" in x.label]

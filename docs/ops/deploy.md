@@ -141,6 +141,19 @@ The page is a static site on GitHub Pages, deployed by `.github/workflows/pages.
 deploy: repository Settings -> Pages -> Source: **GitHub Actions**. The workflow uses no secrets.
 Check the live address matches `site.url` in `config/visidata.yaml` (invite links are built from it).
 
+## Search settings (config keys)
+
+`search:` in `config/visidata.yaml`. Hybrid search fuses three ranked lists with weighted
+reciprocal-rank fusion: exact-key sections (`key_weight`, 3.0), BM25 keyword hits (`bm25_weight`,
+0.25) and meaning hits (`meaning_weight`, 2.0); each weight is 0 to 10, 0 switches a list off, and
+all 1.0 gives the old equal-weight fusion exactly (golden test). `rrf_k` is 60, `top_k` 5.
+`evidence_threshold` (0.020) is the minimum fused score of the best piece: below it the assistant
+refuses without a model call. On these weights a meaning-only top hit scores 2/61 = 0.033 and a
+keyword-only one at most 0.25/61 = 0.004, so 0.020 refuses only word-match-only results. **Any
+weight change moves the score scale: re-derive the threshold and re-run the refusal set (it must
+stay 60/60).** Reasons and measurements: decisions D31, D32. Tune offline with
+`python -m evals.search_tune collect` / `grid` (it refuses the sealed question files).
+
 ## Building and reviewing `evals.html`
 
 The `/evals` page is built on the owner's machine from saved results, then committed as
@@ -151,6 +164,21 @@ python scripts/build_site.py evals --run evals/results/<run>.json \
   --labels evals/results/human-labels-v2.jsonl --verdicts evals/results/<verdicts>.json \
   --out site/public/evals.html
 ```
+
+The page as published on 2026-11-30 was built with:
+
+```
+python scripts/build_site.py evals \
+  --run evals/results/v2-dev-1.json --run evals/results/v2-dev-2.json --run evals/results/v2-dev-3.json \
+  --run evals/results/dev-4.json --run evals/results/dev-5.json --run evals/results/dev-tuned-answers.json \
+  --run evals/results/v2-synth-1.json --run evals/results/v2-synth-2.json --run evals/results/v2-synth-3.json \
+  --labels evals/results/human-labels-v2.jsonl --verdicts evals/results/v2-verdicts-latest.json \
+  --trap evals/results/traps-v2.json --trap-verdicts evals/results/trap-verdicts-v2.json \
+  --sets evals/data/report-sets.json --out site/public/evals.html
+```
+
+(Without `dev-tuned-answers.json`, `report-sets.json`'s `refusal-tuned.json` and `search_change`
+entries, the same command rebuilds the earlier page byte for byte.)
 
 It reads the pieces from the database read-only (`DATABASE_URL`) and spends no neurons or Gemini
 calls. Add `--run` once per saved run, `--trap <traps.json> --trap-verdicts <verdicts.json>` for the

@@ -264,7 +264,9 @@ def test_evals_page_gets_extra_sections_from_a_sets_spec(tmp_path):
     spec = {"refusal": {"runs": [refusal]},
             "heldout": {"questions": str(tmp_path / "held.jsonl"), "runs": [held],
                         "verdicts": str(tmp_path / "hv.json")},
-            "models": {"gemma": {"dev": dev, "refusal": refusal}}}
+            "models": {"gemma": {"dev": dev, "refusal": refusal}},
+            "search_change": {"questions": str(tmp_path / "held.jsonl"), "before": held,
+                              "after": held, "labels": str(tmp_path / "labels.jsonl")}}
     pieces = {"sort:1": Piece("sort:1", "sort", "Sort rows", "https://www.visidata.org/docs/sort/",
                               "", ("Sort",), "t", "stable", None, None)}
     out = tmp_path / "evals.html"
@@ -275,4 +277,6 @@ def test_evals_page_gets_extra_sections_from_a_sets_spec(tmp_path):
     assert "Refusal test: questions the docs do not answer" in page
     assert "Held-out test: answerable questions nobody tuned for" in page
     assert "The answer models side by side" in page
+    assert "Better search: before and after on a new sealed set" in page
+    assert "right page in the top 5: 1/1" in page
     assert "AI-checked only, not human-checked" in page

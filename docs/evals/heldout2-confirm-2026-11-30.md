@@ -15,7 +15,8 @@ Nothing was tuned or changed after it.
 | **right page in the top 5** | **72 (76%)** | **76 (80%)** | **+4** |
 | right page and section in the top 5 | 59 | 69 | +10 |
 | answered | (no "before": baseline was retrieval only) | 78 | |
-| answered citing the right page | (no "before") | 65 of 78 | |
+| answered citing the right page (any section) | (no "before") | 68 of 78 |
+| answered citing the right page and section | (no "before") | 65 of 78 | |
 | answers with invalid citations | (no "before") | 0 | |
 
 - **Goal not met on the sealed set.** The goal was at least 88% right page in the top 5. The tuning
@@ -23,8 +24,8 @@ Nothing was tuned or changed after it.
   carry over, as the sealing rules said could happen.
 - Top 5: 7 questions moved in (w-027, w-067, w-068, w-078, w-079, w-102, w-127), 3 moved out
   (w-005, w-013, w-113). Top 1: 4 gained, 7 lost (meaning now outweighs the word match at the top).
-- Answers split by search: right page in the top 5 -> 69 of 76 answered, 65 citing the right page;
-  right page not in the top 5 -> 9 of 19 answered, 0 citing the right page (not graded: these 9
+- Answers split by search: right page in the top 5 -> 69 of 76 answered, 65 citing the right page
+  and section; right page not in the top 5 -> 9 of 19 answered, 0 citing the right page and section (not graded: these 9
   may be wrong answers or answers from another page that also covers the question).
 - There is no heldout2 "before" for answers. Context only, on different questions: the first
   sealed set (`heldout`, old search) answered 74 of 98 and cited the right page in 66 of 74.
@@ -101,8 +102,9 @@ reranker or a blended fourth list (option C), confirmed on a new sealed set.
 ## 5. Hand grades of the confirm-run answers (2026-11-30)
 
 28 of the 78 answers, blind and shuffled (`evals/results/grading-sheet-h2.md`): group A = all 13
-answers citing a page other than the expected one; group B = a random 15 of the 65 citing the
-expected page (seed 20261130). The owner graded all 28 first. Then a fresh Opus reviewer graded them
+answers not citing the expected page and section (10 cite another page, 3 the right page but
+another section: w-033, w-037, w-046); group B = a random 15 of the 65 citing the expected page
+and section (seed 20261130). (Corrected 2026-11-30: an earlier version said "page" for both.) The owner graded all 28 first. Then a fresh Opus reviewer graded them
 blind (not shown the owner's grades or the groups) under the owner's clarified rule: **correct = a
 user who follows the answer gets what the question asks for; missing extra detail does not make
 it wrong; wrong = false, misleading, or it would not work.** Claude settled every disagreement and
@@ -111,8 +113,8 @@ checked VisiData's source where a key was in doubt. Final labels: `evals/results
 
 | | owner | reviewer | final |
 |---|---|---|---|
-| group A (13, cited another page) | 10 correct | 7 correct | **7 correct, 6 wrong** |
-| group B (15, cited the expected page) | 12 correct | 15 correct | **15 correct** |
+| group A (13, not the expected page and section) | 10 correct | 7 correct | **7 correct, 6 wrong** |
+| group B (15, the expected page and section) | 12 correct | 15 correct | **15 correct** |
 
 - They agreed on 17 of 28. Five owner "wrong" became correct (w-117, w-074, w-101, w-044, w-078: the
   owner marked them for missing detail, but each works as given). Five owner "correct" became wrong:
@@ -129,6 +131,6 @@ checked VisiData's source where a key was in doubt. Final labels: `evals/results
 - **Estimate for all 78 answers:** group A 7 of 13 correct; group B 15 of 15 suggests nearly all 65
   are correct (a sample of 15 cannot rule out a few wrong). About **72 of 78 answers correct
   (~92%)**, about 72 of 95 questions answered correctly (~76%); 17 were refused.
-- Lesson: citing an unexpected page is a real warning sign (6 of 13 wrong), and 2 of the 6 come
+- Lesson: citing an unexpected page or section is a real warning sign (6 of 13 wrong), and 2 of the 6 come
   from errors in the docs themselves, which the assistant repeats faithfully.
 - Limits: one human grader and one AI reviewer; the B estimate rests on 15 answers.
