@@ -8,7 +8,7 @@ An unofficial, free "ask the docs" assistant for [VisiData](https://www.visidata
 
 | Part | Where | State |
 |---|---|---|
-| Chat page | https://navyyshukla.github.io/citeable-docs/ | live, **invite-only** (needs a personal invite link; a closed beta is planned) |
+| Chat page | https://navyyshukla.github.io/citeable-docs/ | live, **invite-only** (needs a personal invite link); a closed beta with friends started on 2026-12-01 |
 | Test results page | https://navyyshukla.github.io/citeable-docs/evals.html | live, public |
 | API | `https://citeable-docs-api.onrender.com` (free tier, Ohio) | live; the first request after idle can take up to about 30 seconds |
 | Docs indexed | VisiData `stable` docs, 229 pieces | live |
@@ -57,12 +57,16 @@ The `/evals` page shows every measured result with its count, range and caveats.
 
 These sets are small: one question moves a rate by about 5 points. The held-out questions are AI-checked only, and only a sample of answers is hand-graded; the AI judge used for part of the checking is a rough filter that cannot see docs errors; and the docs contain errors the assistant repeats (the sort page's `[` and `]` keys; the editing page's one-line `g*` *regex*/*subst*). Friends' questions in the beta are the next held-out check.
 
+**First beta results (2026-12-01 to 12-02, 20 real questions from 2 visitors; details in `docs/evals/beta-first-results-2026-12-02.md`):** all 5 questions about VisiData or the assistant got the right card; 9 were answered, 2 of them with a mistake (a "move around" question answered with the keys that move rows, and a command copied with a missing space); 6 were refused, 4 rightly (the docs do not cover them) and 2 wrongly (one search miss, one question with several parts refused whole). Both visitors used all 10 of their daily questions (one in 9 minutes), and the limit message read like an expired link. No one pressed Yes or No.
+
 Known limits: no memory between questions (follow-up questions like "what else?" cannot be answered yet); free-tier cold starts; search misses some plainly worded questions; answer quality depends on what the docs say.
 
 ## What is next
 
 - **Search is still the main limit:** the right page is in the top 20 for 185 of 190 held-out questions but not always in the top 5. Re-weighting (done, decision D31) helped; a small reranker made it worse (D32). Next ideas are better docs pieces for the pages that miss most, or a stronger reranker, each confirmed on a new sealed set.
-- **A closed beta** with a few friends; their real questions become the next held-out test set.
+- **Plan 8, fixes from the first beta:** About and Help cards stop counting toward the daily 10; a clearer limit message in the visitor's own time ("come back tomorrow after ..."); answer the part of a question the docs cover and say which part they do not; ignore excerpts about a different task that shares words; make every command in an answer match the docs exactly. Each prompt change must keep the refusal set at 60 of 60.
+- **Then the search fix for table-heavy docs pieces** (key tables that meaning search cannot find), confirmed on more beta questions.
+- **More beta visitors** (goal: at least 30 real questions from at least 5 people); their questions are the next held-out check.
 
 ## Repository map
 
